@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分數均分大冒險 - 10關限時挑戰</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: '#10b981',
+            mint: '#dcfd8b',
+            royal: '#6366f1',
+            fairy: '#bc84ee',
+          },
+          fontFamily: {
+            sans: ['"Comic Sans MS"', '"Chalkboard SE"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 煙火/亮片畫布 */
+    #confetti-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+    /* 卡通彈跳動畫 */
+    @keyframes bounce-slow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .animate-bounce-slow {
+      animation: bounce-slow 3s infinite ease-in-out;
+    }
+    /* 拼圖飛躍與天平旋轉的平滑過渡 */
+    .slice-path {
+      transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    .beam-rotate {
+      transition: transform 1s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .pan-counter-rotate {
+      transition: transform 1s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    /* 計時器流塵縮減 */
+    .timer-transition {
+      transition: width 1s linear, background-color 0.5s ease;
+    }
+  </style>
+</head>
+<body class="bg-indigo-50 min-h-screen flex items-center justify-center p-3 sm:p-6 overflow-x-hidden">
+
+  <!-- 滿分亮片畫布 -->
+  <canvas id="confetti-canvas" class="hidden"></canvas>
+
+  <!-- 主控箱 -->
+  <main class="w-full max-w-4xl bg-white rounded-3xl border-4 border-slate-800 shadow-[8px_8px_0px_#1e293b] overflow-hidden relative min-h-[650px] flex flex-col justify-between">
+    
+    <!-- 頂部資訊列 (只在開始冒險後顯示) -->
+    <header id="hud-bar" class="hidden bg-fairy border-b-4 border-slate-800 p-4 flex flex-col gap-3 text-slate-800 font-bold">
+      <div class="flex justify-between items-center">
+        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border-2 border-slate-800 text-sm sm:text-base">
+          <i class="fa-solid fa-id-badge text-indigo-500"></i>
+          <span>冒險家：<span id="hud-name" class="text-indigo-600">小明</span></span>
+        </div>
+        
+        <!-- 進度指示器 10關 -->
+        <div id="progress-indicator" class="text-sm bg-indigo-100 px-3 py-1 rounded-full border-2 border-slate-800">
+          進度：<span id="current-index-txt">1</span> / 10
+        </div>
+
+        <div class="bg-yellow-100 px-3 py-1.5 rounded-full border-2 border-slate-800 text-sm sm:text-base flex items-center gap-1">
+          <i class="fa-solid fa-star text-yellow-500 animate-spin-slow"></i>
+          <span>得分：<span id="hud-score">0</span> / 10</span>
+        </div>
+      </div>
+
+      <!-- 倒數計時進度條區 -->
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-hourglass-half text-slate-700 animate-pulse"></i>
+        <div class="flex-grow bg-slate-200 h-4 rounded-full overflow-hidden border-2 border-slate-800">
+          <div id="timer-bar" class="bg-emerald-400 h-full w-full timer-transition"></div>
+        </div>
+        <div class="bg-white px-2.5 py-0.5 rounded-md border-2 border-slate-800 text-sm font-black w-14 text-center">
+          <span id="timer-text">30</span> 秒
+        </div>
+      </div>
+    </header>
+
+    <!-- 內容主展示區 -->
+    <div class="flex-grow p-4 sm:p-8 flex flex-col justify-center items-center">
+      
+      <!-- ================= 畫面 1: 輸入名字登入 ================= -->
+      <section id="screen-welcome" class="text-center max-w-md w-full py-8">
+        <div class="relative inline-block mb-4">
+          <!-- 均分小精靈 mascot (替換為外部圖片、圓形裁切、手繪風格外框) -->
+          <img src="https://cdn.mos.cms.futurecdn.net/i26qpaxZhVC28XRTJWafQS-800-80.jpeg.webp" 
+               alt="均分精靈沛沛" 
+               class="w-32 h-32 mx-auto animate-bounce-slow rounded-full border-4 border-slate-800 object-cover shadow-[4px_4px_0px_#1e293b]"
+               onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&q=80';">
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-800 mb-2">分數均分大挑戰！</h1>
+        <p class="text-slate-500 font-bold mb-6">突破小三等分核心障礙（限時挑戰）</p>
+
+        <div class="bg-amber-50 rounded-2xl p-5 border-3 border-slate-800 mb-6 text-left">
+          <h3 class="font-bold text-slate-700 mb-2"><i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1"></i> 均分精靈沛沛：</h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            「哈囉！在分數的世界裡，<strong>『公平分法（等分）』</strong>是一切的基礎喔！本次總共有 <strong>10 道精彩的魔法難關</strong>，每題只有 <strong>30秒</strong> 可以作答喔！快輸入名字挑戰看看吧！」
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          <input type="text" id="player-name" placeholder="請輸入你的名字..." maxlength="8"
+                 class="w-full px-6 py-4 rounded-2xl border-3 border-slate-800 text-lg font-bold focus:outline-none focus:ring-4 focus:ring-indigo-300 shadow-[4px_4px_0px_#1e293b] text-center">
+          <button onclick="startAdventure()"
+                  class="w-full bg-lime-400 hover:bg-lime-500 active:translate-y-1 active:shadow-[2px_2px_0px_#1e293b] text-slate-800 font-extrabold text-xl py-4 rounded-2xl border-3 border-slate-800 shadow-[4px_4px_0px_#1e293b] transition-all flex items-center justify-center gap-2">
+            <span>開始 10 關挑戰！</span>
+            <i class="fa-solid fa-bolt text-2xl"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= 畫面 2: 挑戰核心區 ================= -->
+      <section id="screen-game" class="hidden w-full grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+        
+        <!-- 左側：題目描述與選項 (md:col-span-5) -->
+        <div class="md:col-span-5 flex flex-col justify-between space-y-4">
+          <div class="bg-amber-50 rounded-2xl p-5 border-3 border-slate-800 relative shadow-[4px_4px_0px_#1e293b]">
+            <span class="absolute -top-3 left-4 bg-indigo-600 text-white text-xs px-2.5 py-1 rounded-md font-black border-2 border-slate-800" id="quest-number">
+              第 1 關
+            </span>
+            <h2 class="text-xl font-black text-slate-800 mt-1 mb-2" id="quest-title">正方形切切樂</h2>
+            <div class="text-base sm:text-lg text-slate-700 font-bold mb-3" id="quest-prompt">
+              著色部份是佔全圖的 <span class="text-rose-500 font-extrabold text-2xl">1/4</span> 嗎？
+            </div>
+
+            <!-- 音訊啟用提示 -->
+            <div class="text-xs text-indigo-500 flex items-center gap-1.5 border-t border-slate-200 pt-2">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+              <span>30秒限時倒數中！可按「魔法比一比」先驗算喔！</span>
+            </div>
+          </div>
+
+          <!-- 交互按鈕面板 -->
+          <div id="option-panel" class="space-y-3">
+            <button onclick="submitAnswer('yes')" id="btn-yes"
+                    class="w-full bg-emerald-400 hover:bg-emerald-500 active:translate-y-0.5 border-3 border-slate-800 rounded-2xl py-3 text-slate-800 text-lg font-black shadow-[4px_4px_0px_#1e293b] transition-all flex items-center justify-center gap-2">
+              <i class="fa-solid fa-circle-check text-2xl text-emerald-800"></i>
+              <span>是的，這是等分！</span>
+            </button>
+            <button onclick="submitAnswer('no')" id="btn-no"
+                    class="w-full bg-rose-400 hover:bg-rose-500 active:translate-y-0.5 border-3 border-slate-800 rounded-2xl py-3 text-slate-800 text-lg font-black shadow-[4px_4px_0px_#1e293b] transition-all flex items-center justify-center gap-2">
+              <i class="fa-solid fa-circle-xmark text-2xl text-rose-800"></i>
+              <span>不是，這是不平等的！</span>
+            </button>
+          </div>
+
+          <!-- 魔法按鈕：比一比 -->
+          <button onclick="triggerMagicCompare()" id="btn-compare"
+                  class="w-full bg-yellow-300 hover:bg-yellow-400 border-3 border-slate-800 rounded-2xl py-2.5 text-slate-800 text-base font-black shadow-[4px_4px_0px_#1e293b] transition-all flex items-center justify-center gap-2 animate-pulse">
+            <i class="fa-solid fa-wand-magic-sparkles text-xl text-amber-700"></i>
+            <span>🔮 魔法秤秤看（天平對決）</span>
+          </button>
+        </div>
+
+        <!-- 右側：SVG 物理天平與圖形繪製區 (md:col-span-7) -->
+        <div class="md:col-span-7 bg-slate-100 rounded-2xl p-4 border-3 border-slate-800 flex flex-col justify-center items-center shadow-[4px_4px_0px_#1e293b] relative overflow-hidden min-h-[380px]">
+          
+          <div class="absolute top-2 right-2 bg-slate-800 text-white rounded-md px-2 py-0.5 text-xs font-bold z-10">
+            動態天平模擬器
+          </div>
+
+          <!-- 統一的主 SVG 容器 (包含上方的原圖形與下方的天平) -->
+          <svg id="interactive-svg" viewBox="0 0 500 450" class="w-full max-h-[420px] drop-shadow-md">
+            
+            <!-- ----------------- 題目圖形區域 (y: 0 ~ 220) ----------------- -->
+            <g id="geometry-container">
+              
+              <!-- Q1: 正方形平行線切分 (不等分 1/4) -->
+              <g id="shape-q1" class="hidden">
+                <rect x="150" y="10" width="200" height="200" fill="#ffffff" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+                <line x1="150" y1="130" x2="270" y2="210" stroke="#1e293b" stroke-width="4"/>
+                <line x1="150" y1="10" x2="350" y2="210" stroke="#1e293b" stroke-width="4"/>
+                <line x1="230" y1="10" x2="350" y2="130" stroke="#1e293b" stroke-width="4"/>
+                <path id="q1-slice-1" d="M 150 130 L 270 210 L 150 210 Z" fill="#f59e0b" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+                <path id="q1-slice-2" d="M 230 10 L 350 10 L 350 130 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+              </g>
+
+              <!-- Q2: 圓形偏心十字切分 (不等分 1/4) -->
+              <g id="shape-q2" class="hidden">
+                <circle cx="250" cy="110" r="90" fill="#ffffff" stroke="#1e293b" stroke-width="4"/>
+                <line x1="155" y1="90" x2="345" y2="90" stroke="#1e293b" stroke-width="4"/>
+                <line x1="270" y1="15" x2="270" y2="205" stroke="#1e293b" stroke-width="4"/>
+                <path id="q2-slice-1" d="M 270 90 L 270 22.25 A 90 90 0 0 1 337.75 90 Z" fill="#f97316" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+                <path id="q2-slice-2" d="M 270 90 L 162.25 90 A 90 90 0 0 0 270 197.75 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+              </g>
+
+              <!-- Q3: 等等分不同形狀 (等分 1/4) -->
+              <g id="shape-q3" class="hidden">
+                <rect x="150" y="10" width="200" height="200" fill="#ffffff" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+                <line x1="250" y1="10" x2="250" y2="210" stroke="#1e293b" stroke-width="4" stroke-dasharray="2,2"/>
+                <line x1="150" y1="150" x2="250" y2="70" stroke="#1e293b" stroke-width="4"/>
+                <line x1="250" y1="160" x2="350" y2="60" stroke="#1e293b" stroke-width="4"/>
+                <path id="q3-slice-1" d="M 250 10 L 350 10 L 350 60 L 250 160 Z" fill="#ec4899" fill-opacity="0.8" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+                <path id="q3-slice-2" d="M 150 150 L 250 70 L 250 210 L 150 210 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+              </g>
+
+              <!-- Q4: 長方形直條不等寬 (不等分 1/5) -->
+              <g id="shape-q4" class="hidden">
+                <rect x="150" y="20" width="200" height="180" fill="#ffffff" stroke="#1e293b" stroke-width="4"/>
+                <line x1="180" y1="20" x2="180" y2="200" stroke="#1e293b" stroke-width="3"/>
+                <line x1="235" y1="20" x2="235" y2="200" stroke="#1e293b" stroke-width="3"/>
+                <line x1="270" y1="20" x2="270" y2="200" stroke="#1e293b" stroke-width="3"/>
+                <line x1="320" y1="20" x2="320" y2="200" stroke="#1e293b" stroke-width="3"/>
+                <!-- 拼圖碎片1 -->
+                <rect id="q4-slice-1" x="150" y="20" width="30" height="180" fill="#06b6d4" stroke="#1e293b" stroke-width="4" class="slice-path"/>
+                <!-- 拼圖碎片2 (大條的) -->
+                <rect id="q4-slice-2" x="180" y="20" width="55" height="180" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" class="slice-path"/>
+              </g>
+
+              <!-- Q5: 圓形 perfect 120度 (等分 1/3) -->
+              <g id="shape-q5" class="hidden">
+                <circle cx="250" cy="110" r="90" fill="#ffffff" stroke="#1e293b" stroke-width="4"/>
+                <line x1="250" y1="110" x2="250" y2="20" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="110" x2="327.94" y2="155" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="110" x2="172.06" y2="155" stroke="#1e293b" stroke-width="3"/>
+                <path id="q5-slice-1" d="M 250 110 L 327.94 155 A 90 90 0 0 1 172.06 155 Z" fill="#10b981" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+                <path id="q5-slice-2" d="M 250 110 L 250 20 A 90 90 0 0 1 327.94 155 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+              </g>
+
+              <!-- Q6: 等邊三角形重心分射 (等分 1/3) -->
+              <g id="shape-q6" class="hidden">
+                <polygon points="250,15 150,185 350,185" fill="#ffffff" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+                <line x1="250" y1="128.3" x2="250" y2="15" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="128.3" x2="150" y2="185" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="128.3" x2="350" y2="185" stroke="#1e293b" stroke-width="3"/>
+                <path id="q6-slice-1" d="M 250 128.3 L 150 185 L 350 185 Z" fill="#3b82f6" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+                <path id="q6-slice-2" d="M 250 128.3 L 150 185 L 250 15 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+              </g>
+
+              <!-- Q7: 三角形 midline 切 (不等分 1/2) -->
+              <g id="shape-q7" class="hidden">
+                <polygon points="250,20 150,200 350,200" fill="#ffffff" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+                <line x1="200" y1="110" x2="300" y2="110" stroke="#1e293b" stroke-width="3"/>
+                <path id="q7-slice-1" d="M 250 20 L 200 110 L 300 110 Z" fill="#f97316" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+                <path id="q7-slice-2" d="M 200 110 L 300 110 L 350 200 L 150 200 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+              </g>
+
+              <!-- Q8: 正方形平行等條 (等分 1/4) -->
+              <g id="shape-q8" class="hidden">
+                <rect x="150" y="10" width="200" height="200" fill="#ffffff" stroke="#1e293b" stroke-width="4"/>
+                <line x1="150" y1="60" x2="350" y2="60" stroke="#1e293b" stroke-width="3"/>
+                <line x1="150" y1="110" x2="350" y2="110" stroke="#1e293b" stroke-width="3"/>
+                <line x1="150" y1="160" x2="350" y2="160" stroke="#1e293b" stroke-width="3"/>
+                <rect id="q8-slice-1" x="150" y="60" width="200" height="50" fill="#a855f7" stroke="#1e293b" stroke-width="4" class="slice-path"/>
+                <rect id="q8-slice-2" x="150" y="160" width="200" height="50" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" class="slice-path"/>
+              </g>
+
+              <!-- Q9: 正六邊形完美等分 (等分 1/6) -->
+              <g id="shape-q9" class="hidden">
+                <polygon points="340,110 295,187.9 205,187.9 160,110 205,32.1 295,32.1" fill="#ffffff" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+                <line x1="250" y1="110" x2="340" y2="110" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="110" x2="295" y2="187.9" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="110" x2="205" y2="187.9" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="110" x2="160" y2="110" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="110" x2="205" y2="32.1" stroke="#1e293b" stroke-width="3"/>
+                <line x1="250" y1="110" x2="295" y2="32.1" stroke="#1e293b" stroke-width="3"/>
+                <path id="q9-slice-1" d="M 250 110 L 295 32.1 L 340 110 Z" fill="#facc15" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+                <path id="q9-slice-2" d="M 250 110 L 205 187.9 L 160 110 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round" class="slice-path"/>
+              </g>
+
+              <!-- Q10: 正方形等分寬窄不一 (不等分 1/3) -->
+              <g id="shape-q10" class="hidden">
+                <rect x="150" y="10" width="200" height="200" fill="#ffffff" stroke="#1e293b" stroke-width="4"/>
+                <line x1="190" y1="10" x2="190" y2="210" stroke="#1e293b" stroke-width="3"/>
+                <line x1="270" y1="10" x2="270" y2="210" stroke="#1e293b" stroke-width="3"/>
+                <rect id="q10-slice-1" x="150" y="10" width="40" height="200" fill="#ef4444" stroke="#1e293b" stroke-width="4" class="slice-path"/>
+                <rect id="q10-slice-2" x="190" y="10" width="80" height="200" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" class="slice-path"/>
+              </g>
+
+            </g>
+
+            <!-- ----------------- 物理天平區域 (y: 230 ~ 450) ----------------- -->
+            <g id="balance-scale">
+              <!-- 天平底座與支柱 -->
+              <path d="M 200 430 L 300 430 L 280 410 L 220 410 Z" fill="#475569" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+              <rect x="242" y="280" width="16" height="130" fill="#64748b" stroke="#1e293b" stroke-width="4"/>
+              
+              <!-- 核心轉動群組 (可旋轉 Beam) -->
+              <!-- 旋轉中心為 (250, 280) -->
+              <g id="scale-beam" class="beam-rotate" style="transform-origin: 250px 280px; transform: rotate(0deg);">
+                
+                <!-- 橫桿 -->
+                <line x1="120" y1="280" x2="380" y2="280" stroke="#334155" stroke-width="8" stroke-linecap="round"/>
+                <circle cx="250" cy="280" r="10" fill="#f59e0b" stroke="#1e293b" stroke-width="3"/>
+                
+                <!-- 左盤群組 -->
+                <g id="left-pan" class="pan-counter-rotate" style="transform-origin: 120px 280px; transform: rotate(0deg);">
+                  <!-- 吊繩 -->
+                  <line x1="120" y1="280" x2="80" y2="355" stroke="#475569" stroke-width="2"/>
+                  <line x1="120" y1="280" x2="160" y2="355" stroke="#475569" stroke-width="2"/>
+                  <!-- 秤盤 -->
+                  <path d="M 70 355 C 70 365 170 365 170 355 Z" fill="#94a3b8" stroke="#1e293b" stroke-width="4"/>
+                </g>
+
+                <!-- 右盤群組 -->
+                <g id="right-pan" class="pan-counter-rotate" style="transform-origin: 380px 280px; transform: rotate(0deg);">
+                  <!-- 吊繩 -->
+                  <line x1="380" y1="280" x2="340" y2="355" stroke="#475569" stroke-width="2"/>
+                  <line x1="380" y1="280" x2="420" y2="355" stroke="#475569" stroke-width="2"/>
+                  <!-- 秤盤 -->
+                  <path d="M 330 355 C 330 365 430 365 430 355 Z" fill="#94a3b8" stroke="#1e293b" stroke-width="4"/>
+                </g>
+
+              </g>
+            </g>
+          </svg>
+        </div>
+
+      </section>
+
+      <!-- ================= 畫面 3: 答題結果回饋模組 (精靈彈窗) ================= -->
+      <section id="feedback-modal" class="hidden w-full max-w-lg bg-indigo-50 border-4 border-slate-800 rounded-3xl p-6 relative shadow-[6px_6px_0px_#1e293b] mt-6 animate-bounce-slow">
+        <!-- 沛沛小精靈圖標 (替換為外部圖片、圓形裁切、手繪風格外框) -->
+        <div class="absolute -top-10 -left-6 bg-white border-3 border-slate-800 rounded-full p-1 shadow-md w-20 h-20 overflow-hidden">
+          <img src="https://cdn.mos.cms.futurecdn.net/i26qpaxZhVC28XRTJWafQS-800-80.jpeg.webp" 
+               alt="均分精靈沛沛" 
+               class="w-full h-full object-cover rounded-full"
+               onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=150&q=80';">
+        </div>
+
+        <div class="pl-12">
+          <h3 class="text-xl font-black text-slate-800 mb-1" id="feedback-title">沛沛的均分判定報告</h3>
+          <p class="text-slate-600 font-bold mb-4" id="feedback-verdict">答錯囉！別氣餒...</p>
+          <div class="bg-white p-4 rounded-xl border-2 border-slate-800 text-sm sm:text-base text-slate-700 font-medium mb-4" id="feedback-desc">
+            回饋描述細節...
+          </div>
+          <button onclick="nextQuestion()"
+                  class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-6 py-2.5 rounded-xl border-3 border-slate-800 shadow-[3px_3px_0px_#1e293b] active:translate-y-0.5 active:shadow-[1px_1px_0px_#1e293b] transition-all flex items-center gap-1">
+            <span id="next-btn-text">前往下一關</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= 畫面 4: 證書結算畫面 ================= -->
+      <section id="screen-result" class="hidden text-center max-w-xl w-full py-6">
+        
+        <!-- 證書卡片本體 -->
+        <div id="certificate-card" class="bg-white border-6 border-double border-indigo-600 rounded-3xl p-6 sm:p-10 shadow-[8px_8px_0px_#4f46e5] relative overflow-hidden mb-8">
+          
+          <div class="absolute -bottom-10 -right-10 opacity-10">
+            <i class="fa-solid fa-graduation-cap text-[200px] text-indigo-900"></i>
+          </div>
+
+          <h1 class="text-3xl sm:text-4xl font-extrabold text-indigo-900 tracking-wider mb-2">等分冒險特發證書</h1>
+          <p class="text-sm font-bold text-slate-400 tracking-widest uppercase mb-6">Fraction Fair-Share Certificate</p>
+          
+          <div class="mb-6">
+            <p class="text-slate-600 font-bold text-base sm:text-lg">
+              茲證明優秀的均分冒險家
+            </p>
+            <h2 class="text-3xl sm:text-4xl font-black text-slate-800 border-b-4 border-dashed border-indigo-300 inline-block px-8 py-2 my-2" id="cert-name">
+              小明 同學
+            </h2>
+          </div>
+
+          <p class="text-slate-600 font-medium leading-relaxed max-w-md mx-auto text-sm sm:text-base mb-6">
+            順利完成了 10 關高難度「限時等分核心訓練」挑戰。經沛沛導師判定，成功克服了直覺看格子、幾何線索干擾及形狀重疊干擾，掌握了分數的本質，特頒此證！
+          </p>
+
+          <!-- 徽章顯示區 -->
+          <div class="flex flex-col items-center justify-center my-6">
+            <div id="cert-badge-container" class="relative">
+              <!-- 動態置入 SVG 勳章 -->
+            </div>
+            <h3 class="text-2xl font-black mt-3" id="cert-rank-title">黃金等分大師</h3>
+            <p class="text-slate-500 font-bold mt-1 text-sm" id="cert-score-detail">答對：0 題 / 共 10 題</p>
+          </div>
+
+          <div class="flex justify-between items-center text-xs text-slate-400 font-bold px-4 border-t border-slate-100 pt-6">
+            <span>發證單位：均分等分魔法學術組</span>
+            <span>認證碼：#DIV-MATH-10STAGE-2026</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-center gap-4">
+          <button onclick="restartAdventure()"
+                  class="bg-lime-400 hover:bg-lime-500 border-3 border-slate-800 text-slate-800 font-extrabold text-lg px-8 py-4 rounded-2xl shadow-[4px_4px_0px_#1e293b] active:translate-y-0.5 transition-all flex items-center justify-center gap-2">
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>再次挑戰，追求完美！</span>
+          </button>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 頁尾宣告 -->
+    <footer class="bg-slate-800 text-slate-400 text-xs py-3 text-center font-semibold border-t-4 border-slate-800">
+      小三數學專業輔助教具 — 探索「均分、面積、等分」的核心本質
+    </footer>
+  </main>
+
+  <script>
+    // ================= 應用程式狀態管理 =================
+    const state = {
+      playerName: '',
+      currentQuestion: 0,
+      answers: Array(10).fill(null), // 用戶填寫的答案：'yes' 或 'no'
+      compareTriggered: false,      // 當前關卡是否觸發了魔法比較
+      score: 0,
+      timeLeft: 30,                 // 每題30秒
+      timerInterval: null
+    };
+
+    // 10 題核心考題庫，包含 SVG 飛移參數
+    const questions = [
+      {
+        title: "第一關：平行斜線的干擾",
+        prompt: "黃色塗色部分是佔整個正方形的 1/4 嗎？",
+        correctAnswer: "no",
+        type: "q1",
+        fraction: "1/4",
+        s1Translate: 'translate(-70px, 172px)',
+        s2Translate: 'translate(70px, 305px)',
+        tiltAngle: 12,
+        feedbackCorrect: "太厲害了！你的眼睛非常敏銳！這張圖雖然數起來有 4 塊，但最左邊的黃色碎片比最右邊的那一塊小得多。分數一定要建立在『完全平分（均分）』的前提下才行喔！",
+        feedbackIncorrect: "啊！被格子的數量騙到了！這 4 個長得像階梯的格子大小差很多。放上天平秤一下，明顯右邊那塊重得掉下去！這是不公平的，所以不能用 1/4 來表示。"
+      },
+      {
+        title: "第二關：歪斜的十字架",
+        prompt: "橘色塗色部分是佔整個圓形的 1/4 嗎？",
+        correctAnswer: "no",
+        type: "q2",
+        fraction: "1/4",
+        s1Translate: 'translate(-175px, 290px)',
+        s2Translate: 'translate(170px, 205px)',
+        tiltAngle: 12,
+        feedbackCorrect: "恭喜答對！你真的很會觀察！這兩條十字線沒有通過圓形的『最中心（圓心）』，導致切出來的四塊有大有小，這是不平等的，所以不是 1/4！",
+        feedbackIncorrect: "哎呀，被歪歪的十字線騙到了！因為兩條線沒通過圓心，所以右上的橘色小角比較小，而左下角特別大。這分法不公平，所以不是 1/4！"
+      },
+      {
+        title: "第三關：形狀魔術師",
+        prompt: "粉色塗色部分是佔整個正方形的 1/4 嗎？",
+        correctAnswer: "yes",
+        type: "q3",
+        fraction: "1/4",
+        s1Translate: 'translate(-180px, 295px)',
+        s2Translate: 'translate(180px, 195px)',
+        tiltAngle: 0,
+        feedbackCorrect: "太了不起了！這是最難的一題！雖然粉紅色是梯形，旁邊是三角形，但透過天平重組秤量，發現它們『面積（重量）完全相同』！這確實是公平的 1/4！",
+        feedbackIncorrect: "這是一題魔王題！雖然圖形的『形狀不一樣長』，但如果把這兩個形狀經過裁剪拼接，你會驚奇地發現它們面積竟然是一模一樣大的！形狀不同，也可以是等分喔！"
+      },
+      {
+        title: "第四關：寬窄不一的柵欄",
+        prompt: "藍色塗色部分是佔整個長方形的 1/5 嗎？",
+        correctAnswer: "no",
+        type: "q4",
+        fraction: "1/5",
+        s1Translate: 'translate(-45px, 250px)',
+        s2Translate: 'translate(172.5px, 250px)',
+        tiltAngle: 15,
+        feedbackCorrect: "直覺敏銳！沒錯，雖然有 5 個直條直條的格子，但是直條有寬有窄，很不公平！所以藍色條不是 1/5！",
+        feedbackIncorrect: "只數格子是不行的喔！這些格子寬度有 30px 有 55px，很不對等。放上天平，左盤的藍色細長條比旁邊白色的粗條輕太多了，這代表不是均分！"
+      },
+      {
+        title: "第五關：完美的三角星圓",
+        prompt: "綠色部分是佔整個圓形的 1/3 嗎？",
+        correctAnswer: "yes",
+        type: "q5",
+        fraction: "1/3",
+        s1Translate: 'translate(-130px, 200px)',
+        s2Translate: 'translate(90px, 270px)',
+        tiltAngle: 0,
+        feedbackCorrect: "完全正確！這是標準的 120 度角均分圓，分成三份且大小一模一樣，所以是完美的 1/3 喔！",
+        feedbackIncorrect: "不要懷疑，這是正確的！這個圓被三個 120 度的扇形平分，大家的面積都完全相等，所以在分數上這就是標準的 1/3！"
+      },
+      {
+        title: "第六關：等邊三角形的對稱心",
+        prompt: "藍色部分是佔整個三角形的 1/3 嗎？",
+        correctAnswer: "yes",
+        type: "q6",
+        fraction: "1/3",
+        s1Translate: 'translate(-130px, 189px)',
+        s2Translate: 'translate(163.3px, 245.6px)',
+        tiltAngle: 0,
+        feedbackCorrect: "太酷了！沒錯，從正三角形的重心向三個角頂點連接，分出的三個三角形底一樣長、高也等長，因此面積絕對完全相等！",
+        feedbackIncorrect: "再想一下下！這是平分喔！因為這是一個正三角形，從幾何中心出發把蛋糕分成三個三角形，這三個圖形形狀一模一樣，面積相同，因此是 1/3！"
+      },
+      {
+        title: "第七關：高處攔腰切",
+        prompt: "橘色部分是佔整個三角形的 1/2 嗎？",
+        correctAnswer: "no",
+        type: "q7",
+        fraction: "1/2",
+        s1Translate: 'translate(-130px, 275px)',
+        s2Translate: 'translate(130px, 200px)',
+        tiltAngle: 15,
+        feedbackCorrect: "答對了！這題很容易騙人。雖然是一刀切成兩份，但是上面的三角形頂部細長，下面的梯形底座寬大，下半部其實是上半部的 3 倍大喔！",
+        feedbackIncorrect: "被一刀切兩半騙到了！三角形雖然切成上下兩塊，但上面的小三角形比起下面的梯形要小很多很多！不能光看『切成兩大塊』就以為是 1/2 喔！"
+      },
+      {
+        title: "第八關：疊高高的積木",
+        prompt: "紫色部分是佔整個正方形的 1/4 嗎？",
+        correctAnswer: "yes",
+        type: "q8",
+        fraction: "1/4",
+        s1Translate: 'translate(-130px, 270px)',
+        s2Translate: 'translate(130px, 170px)',
+        tiltAngle: 0,
+        feedbackCorrect: "真棒！平行的 4 個等寬橫條，無論塗色的是哪一個，它代表的面積比例都完全相等，是漂亮的 1/4！",
+        feedbackIncorrect: "這題是標準的等分喔！正方形被四條等高度的平行橫線平分，每一條橫條的面積都完全相等，所以這確實是 1/4！"
+      },
+      {
+        title: "第九關：蜜蜂的六角巢",
+        prompt: "黃色部分是佔整個正六邊形的 1/6 嗎？",
+        correctAnswer: "yes",
+        type: "q9",
+        fraction: "1/6",
+        s1Translate: 'translate(-175px, 271px)',
+        s2Translate: 'translate(175px, 219px)',
+        tiltAngle: 0,
+        feedbackCorrect: "太優秀了！六邊形被連線平分成六個一模一樣的等邊三角形，每一塊都是公平的 1/6！",
+        feedbackIncorrect: "想一想，這個六邊形是由六個正三角形組成的，每個小三角形的大小、形狀都完全一樣，所以黃色就是完美平分後的 1/6！"
+      },
+      {
+        title: "第十關：寬度躲貓貓",
+        prompt: "紅色部分是佔整個正方形的 1/3 嗎？",
+        correctAnswer: "no",
+        type: "q10",
+        fraction: "1/3",
+        s1Translate: 'translate(-50px, 245px)',
+        s2Translate: 'translate(150px, 245px)',
+        tiltAngle: 15,
+        feedbackCorrect: "恭喜破關！你做到了！第一直覺會數成 3 條，但是最左邊那條紅色特別窄，中間與右邊比較寬。因為不公平，所以不能代表 1/3！",
+        feedbackIncorrect: "挑戰失敗了！這三條直條的寬度為 40px、80px、80px，最左邊的紅色其實只有別人的二分之一大！所以不是 1/3 喔！"
+      }
+    ];
+
+    // ================= 音效合成器 (Web Audio API) =================
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      try {
+        const ctx = getAudioContext();
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+
+        if (type === 'click') {
+          osc.frequency.setValueAtTime(500, now);
+          osc.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        } else if (type === 'correct') {
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+          osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+          osc.frequency.setValueAtTime(1046.50, now + 0.24); // C6
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        } else if (type === 'incorrect') {
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(150, now + 0.3);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'slide') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(200, now);
+          osc.frequency.exponentialRampToValueAtTime(1200, now + 1.2);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 1.2);
+          osc.start(now);
+          osc.stop(now + 1.2);
+        } else if (type === 'thud') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(120, now);
+          osc.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'timeout') {
+          // 鬧鐘警報聲
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(880, now + 0.15);
+          osc.frequency.setValueAtTime(440, now + 0.3);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        }
+      } catch (e) {
+        console.warn('Audio context restricted.', e);
+      }
+    }
+
+    // ================= 30秒倒數計時器 =================
+    function startTimer() {
+      clearInterval(state.timerInterval);
+      state.timeLeft = 30;
+      updateTimerUI();
+
+      state.timerInterval = setInterval(() => {
+        state.timeLeft--;
+        updateTimerUI();
+
+        if (state.timeLeft <= 0) {
+          clearInterval(state.timerInterval);
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const timerText = document.getElementById('timer-text');
+      const timerBar = document.getElementById('timer-bar');
+      timerText.innerText = state.timeLeft;
+
+      // 寬度計算
+      const percent = (state.timeLeft / 30) * 100;
+      timerBar.style.width = `${percent}%`;
+
+      // 依剩餘時間變換色彩
+      if (state.timeLeft > 15) {
+        timerBar.className = "h-full bg-emerald-400 timer-transition";
+      } else if (state.timeLeft > 7) {
+        timerBar.className = "h-full bg-yellow-400 timer-transition";
+      } else {
+        timerBar.className = "h-full bg-rose-500 timer-transition";
+      }
+    }
+
+    // 時間到自動判定
+    function handleTimeout() {
+      playSound('timeout');
+      
+      // 鎖定當前選項
+      document.getElementById('btn-yes').disabled = true;
+      document.getElementById('btn-no').disabled = true;
+
+      // 當作答錯
+      state.answers[state.currentQuestion] = 'timeout';
+
+      // 觸發天平比對動畫
+      if (!state.compareTriggered) {
+        triggerMagicCompare();
+      }
+
+      const q = questions[state.currentQuestion];
+      setTimeout(() => {
+        const modal = document.getElementById('feedback-modal');
+        const verdict = document.getElementById('feedback-verdict');
+        const desc = document.getElementById('feedback-desc');
+
+        verdict.innerHTML = `<span class="text-rose-500 font-black text-xl"><i class="fa-solid fa-clock"></i> ⏰ 時間到囉！沛沛幫你強制秤重！</span>`;
+        desc.innerText = q.feedbackIncorrect + "（因為超時 30 秒了，沛沛先幫你記錯，要集中注意力喔！）";
+
+        modal.classList.remove('hidden');
+        modal.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }, 1500);
+    }
+
+    // ================= 冒險流程控制器 =================
+
+    function startAdventure() {
+      const nameInput = document.getElementById('player-name').value.trim();
+      state.playerName = nameInput || "神秘冒險家";
+      state.currentQuestion = 0;
+      state.answers = Array(10).fill(null);
+      state.score = 0;
+
+      playSound('click');
+
+      // 更新 HUD
+      document.getElementById('hud-name').innerText = state.playerName;
+      document.getElementById('hud-score').innerText = state.score;
+      document.getElementById('hud-bar').classList.remove('hidden');
+
+      // 切換畫面
+      document.getElementById('screen-welcome').classList.add('hidden');
+      document.getElementById('screen-game').classList.remove('hidden');
+
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      state.compareTriggered = false;
+      const q = questions[state.currentQuestion];
+
+      // 重設按鈕
+      resetInteractiveButtons();
+
+      // 更新 HUD 進度文字
+      document.getElementById('current-index-txt').innerText = state.currentQuestion + 1;
+
+      // 更新題目文字與分數
+      document.getElementById('quest-number').innerText = `第 ${state.currentQuestion + 1} 關`;
+      document.getElementById('quest-title').innerText = q.title;
+      document.getElementById('quest-prompt').innerHTML = `著色部份是佔全圖的 <span class="text-rose-500 font-extrabold text-2xl">${q.fraction}</span> 嗎？`;
+
+      // 隱藏所有 SVG 題目組件，只顯示目前這關
+      for (let i = 1; i <= 10; i++) {
+        document.getElementById(`shape-q${i}`).classList.add('hidden');
+      }
+      document.getElementById(`shape-q${state.currentQuestion + 1}`).classList.remove('hidden');
+
+      // 復原天平與拼圖狀態
+      resetScaleAndSlices();
+
+      // 隱藏回饋彈窗
+      document.getElementById('feedback-modal').classList.add('hidden');
+
+      // 重新開始 30 秒倒數
+      startTimer();
+    }
+
+    function resetScaleAndSlices() {
+      document.getElementById('scale-beam').style.transform = 'rotate(0deg)';
+      document.getElementById('left-pan').style.transform = 'rotate(0deg)';
+      document.getElementById('right-pan').style.transform = 'rotate(0deg)';
+
+      const qNum = state.currentQuestion + 1;
+      const slice1 = document.getElementById(`q${qNum}-slice-1`);
+      const slice2 = document.getElementById(`q${qNum}-slice-2`);
+
+      if (slice1) {
+        slice1.style.transform = 'translate(0px, 0px)';
+        slice1.style.opacity = '1';
+      }
+      if (slice2) {
+        slice2.style.transform = 'translate(0px, 0px)';
+        slice2.style.opacity = '1';
+      }
+    }
+
+    function resetInteractiveButtons() {
+      const btnYes = document.getElementById('btn-yes');
+      const btnNo = document.getElementById('btn-no');
+
+      btnYes.className = "w-full bg-emerald-400 hover:bg-emerald-500 active:translate-y-0.5 border-3 border-slate-800 rounded-2xl py-3 text-slate-800 text-lg font-black shadow-[4px_4px_0px_#1e293b] transition-all flex items-center justify-center gap-2";
+      btnNo.className = "w-full bg-rose-400 hover:bg-rose-500 active:translate-y-0.5 border-3 border-slate-800 rounded-2xl py-3 text-slate-800 text-lg font-black shadow-[4px_4px_0px_#1e293b] transition-all flex items-center justify-center gap-2";
+      
+      btnYes.disabled = false;
+      btnNo.disabled = false;
+      
+      const btnComp = document.getElementById('btn-compare');
+      btnComp.disabled = false;
+      btnComp.classList.remove('opacity-50', 'cursor-not-allowed');
+
+      // 修改按鈕文字在最後一關時
+      if (state.currentQuestion === 9) {
+        document.getElementById('next-btn-text').innerText = "查看證書結算";
+      } else {
+        document.getElementById('next-btn-text').innerText = "前往下一關";
+      }
+    }
+
+    // ================= 物理天平與比一比動畫 =================
+    function triggerMagicCompare() {
+      if (state.compareTriggered) return;
+      state.compareTriggered = true;
+
+      playSound('slide');
+
+      // 禁用比較按鈕
+      const btnComp = document.getElementById('btn-compare');
+      btnComp.disabled = true;
+      btnComp.classList.add('opacity-50', 'cursor-not-allowed');
+
+      const q = questions[state.currentQuestion];
+      const qNum = state.currentQuestion + 1;
+      const slice1 = document.getElementById(`q${qNum}-slice-1`);
+      const slice2 = document.getElementById(`q${qNum}-slice-2`);
+
+      // 起飛移動
+      if (slice1) slice1.style.transform = q.s1Translate;
+      if (slice2) slice2.style.transform = q.s2Translate;
+
+      // 降落與秤重
+      setTimeout(() => {
+        playSound('thud');
+
+        if (q.tiltAngle > 0) {
+          document.getElementById('scale-beam').style.transform = `rotate(${q.tiltAngle}deg)`;
+          document.getElementById('left-pan').style.transform = `rotate(${-q.tiltAngle}deg)`;
+          document.getElementById('right-pan').style.transform = `rotate(${-q.tiltAngle}deg)`;
+        } else {
+          // 完美等分：平衡阻尼晃動
+          let scaleBeam = document.getElementById('scale-beam');
+          let lPan = document.getElementById('left-pan');
+          let rPan = document.getElementById('right-pan');
+
+          scaleBeam.style.transform = 'rotate(-3deg)';
+          lPan.style.transform = 'rotate(3deg)';
+          rPan.style.transform = 'rotate(3deg)';
+          
+          setTimeout(() => {
+            scaleBeam.style.transform = 'rotate(2deg)';
+            lPan.style.transform = 'rotate(-2deg)';
+            rPan.style.transform = 'rotate(-2deg)';
+            
+            setTimeout(() => {
+              scaleBeam.style.transform = 'rotate(0deg)';
+              lPan.style.transform = 'rotate(0deg)';
+              rPan.style.transform = 'rotate(0deg)';
+            }, 400);
+          }, 400);
+        }
+      }, 1200);
+    }
+
+    // ================= 答題判定與回饋機制 =================
+    function submitAnswer(userChoice) {
+      clearInterval(state.timerInterval); // 暫停計時
+      
+      const q = questions[state.currentQuestion];
+      state.answers[state.currentQuestion] = userChoice;
+
+      // 鎖定選項
+      document.getElementById('btn-yes').disabled = true;
+      document.getElementById('btn-no').disabled = true;
+
+      const isCorrect = userChoice === q.correctAnswer;
+      if (isCorrect) {
+        state.score++;
+        document.getElementById('hud-score').innerText = state.score;
+        playSound('correct');
+      } else {
+        playSound('incorrect');
+      }
+
+      // 自動觸發天平秤重
+      if (!state.compareTriggered) {
+        triggerMagicCompare();
+      }
+
+      setTimeout(() => {
+        showFeedback(isCorrect, q);
+      }, 1500);
+    }
+
+    function showFeedback(isCorrect, q) {
+      const modal = document.getElementById('feedback-modal');
+      const verdict = document.getElementById('feedback-verdict');
+      const desc = document.getElementById('feedback-desc');
+
+      if (isCorrect) {
+        verdict.innerHTML = `<span class="text-emerald-500 font-black text-xl"><i class="fa-solid fa-circle-check"></i> 太棒了！答對囉！</span>`;
+        desc.innerText = q.feedbackCorrect;
+      } else {
+        verdict.innerHTML = `<span class="text-rose-500 font-black text-xl"><i class="fa-solid fa-circle-xmark"></i> 哎呀！答錯囉，看天平的秘密...</span>`;
+        desc.innerText = q.feedbackIncorrect;
+      }
+
+      modal.classList.remove('hidden');
+      modal.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+
+    function nextQuestion() {
+      playSound('click');
+      if (state.currentQuestion < 9) {
+        state.currentQuestion++;
+        loadQuestion();
+      } else {
+        finishAdventure();
+      }
+    }
+
+    // ================= 證書與結束畫面控制 =================
+    function finishAdventure() {
+      clearInterval(state.timerInterval);
+      document.getElementById('screen-game').classList.add('hidden');
+      document.getElementById('feedback-modal').classList.add('hidden');
+      document.getElementById('hud-bar').classList.add('hidden');
+      document.getElementById('screen-result').classList.remove('hidden');
+
+      // 更新名字與得分細項
+      document.getElementById('cert-name').innerText = `${state.playerName} 同學`;
+      document.getElementById('cert-score-detail').innerText = `作答成績：${state.score} 題答對 / 共 10 題`;
+
+      const badgeContainer = document.getElementById('cert-badge-container');
+      const rankTitle = document.getElementById('cert-rank-title');
+      
+      let badgeColor = '';
+      let rankText = '';
+      let starCount = 0;
+
+      if (state.score >= 9) {
+        badgeColor = '#f59e0b'; // 黃金
+        rankText = '👑 黃金均分大師 👑';
+        starCount = 3;
+        triggerConfettiShower(); // 只有大師能觸發全螢幕彩帶噴灑
+      } else if (state.score >= 6) {
+        badgeColor = '#94a3b8'; // 白銀
+        rankText = '🥈 白銀等分衛士 🥈';
+        starCount = 2;
+      } else {
+        badgeColor = '#b45309'; // 青銅
+        rankText = '🥉 青銅均分學徒 🥉';
+        starCount = 1;
+      }
+
+      rankTitle.innerText = rankText;
+      rankTitle.style.color = badgeColor;
+
+      badgeContainer.innerHTML = `
+        <svg class="w-40 h-40 animate-bounce-slow" viewBox="0 0 100 100">
+          <defs>
+            <radialGradient id="gold-shine" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="100%" stop-color="${badgeColor}" />
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="50" r="42" fill="none" stroke="${badgeColor}" stroke-width="4" stroke-dasharray="6,3" />
+          <path d="M 35 60 L 25 95 L 45 85 L 50 95 L 55 85 L 75 95 L 65 60 Z" fill="#f43f5e" stroke="#1e293b" stroke-width="3" />
+          <circle cx="50" cy="50" r="32" fill="url(#gold-shine)" stroke="#1e293b" stroke-width="3" />
+          <circle cx="50" cy="50" r="26" fill="none" stroke="#ffffff" stroke-dasharray="2,2" stroke-width="1.5" />
+          <text x="50" y="58" font-family="'Comic Sans MS'" font-size="24" font-weight="900" fill="#1e293b" text-anchor="middle">
+            ${'★'.repeat(starCount)}
+          </text>
+          <path d="M 40 40 L 50 30 L 60 40 L 55 45 L 45 45 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" />
+        </svg>
+      `;
+    }
+
+    function restartAdventure() {
+      playSound('click');
+      document.getElementById('screen-result').classList.add('hidden');
+      document.getElementById('screen-welcome').classList.remove('hidden');
+      document.getElementById('player-name').value = '';
+      
+      stopConfettiShower();
+    }
+
+    // ================= 高性能 HTML5 Canvas 亮片灑落特效 =================
+    let confettiActive = false;
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * -canvas.height;
+        this.size = Math.random() * 8 + 6;
+        this.speedX = Math.random() * 3 - 1.5;
+        this.speedY = Math.random() * 4 + 4;
+        this.color = `hsl(${Math.random() * 360}, 100%, 60%)`;
+        this.rotation = Math.random() * 360;
+        this.rotationSpeed = Math.random() * 4 - 2;
+      }
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.rotation += this.rotationSpeed;
+        if (this.y > canvas.height) {
+          this.y = -20;
+          this.x = Math.random() * canvas.width;
+        }
+      }
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate((this.rotation * Math.PI) / 180);
+        ctx.fillStyle = this.color;
+        ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+        ctx.restore();
+      }
+    }
+
+    function triggerConfettiShower() {
+      canvas.classList.remove('hidden');
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      confettiActive = true;
+      particles = [];
+
+      for (let i = 0; i < 150; i++) {
+        particles.push(new Particle());
+      }
+
+      function animate() {
+        if (!confettiActive) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.update();
+          p.draw();
+        });
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+
+    function stopConfettiShower() {
+      confettiActive = false;
+      canvas.classList.add('hidden');
+      window.removeEventListener('resize', resizeCanvas);
+    }
+  </script>
+</body>
+</html>
